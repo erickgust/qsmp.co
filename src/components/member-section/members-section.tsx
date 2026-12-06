@@ -7,20 +7,15 @@ import { Heading } from '../ui/heading'
 import { MemberCard } from './member-card'
 import { FilterDropdown } from './filter-dropdown'
 import { useLiveData } from '../live-data'
-import type { Language, MemberResponse } from '@/utils/schemas/member-schema'
+import { members } from './members'
+import type { Language } from '@/utils/schemas/member-schema'
 
-type MembersSectionProps = {
-  membersData: MemberResponse
-}
-
-export function MembersSection({ membersData }: MembersSectionProps) {
+export function MembersSection() {
   const t = useTranslations('members')
   const { liveMemberIds } = useLiveData()
   const [selectedLanguages, setSelectedLanguages] = useState<Language[]>([])
 
-  const languages = [
-    ...new Set(membersData.data.flatMap((member) => member.languages)),
-  ]
+  const languages = [...new Set(members.flatMap((member) => member.languages))]
 
   const toggleLanguage = (language: Language) => {
     setSelectedLanguages((selected) =>
@@ -30,7 +25,7 @@ export function MembersSection({ membersData }: MembersSectionProps) {
     )
   }
 
-  const visibleMembers = membersData.data
+  const visibleMembers = members
     .map((member) => ({
       ...member,
       isLive: liveMemberIds.includes(member.id),

@@ -1,6 +1,6 @@
-import { MemberInput } from '@/utils/schemas/member-schema'
+import type { Member } from '@/utils/schemas/member-schema'
 
-export const members: MemberInput[] = [
+export const members: Member[] = [
   {
     id: 1,
     name: 'BadBoyHalo',

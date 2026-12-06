@@ -6,8 +6,8 @@ import { SocialsSection } from '@/components/socials-section/socials-section'
 import { TimerSection } from '@/components/timer-section'
 import { TweetSection } from '@/components/tweet-section'
 import { YoutubeSection } from '@/components/youtube-section'
-import { ServerMemberSection } from '@/components/member-section/server-member-section'
-import { ServerStreamSection } from '@/components/stream-section/server-stream-section'
+import { MembersSection } from '@/components/member-section/members-section'
+import { StreamSection } from '@/components/stream-section'
 
 export default function Home() {
   return (
@@ -16,9 +16,9 @@ export default function Home() {
         <Header />
 
         <main id='main'>
-          <ServerStreamSection />
+          <StreamSection />
           <TimerSection />
-          <ServerMemberSection />
+          <MembersSection />
           <YoutubeSection />
           <Suspense>
             <TweetSection />

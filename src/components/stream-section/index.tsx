@@ -14,19 +14,16 @@ import type { StreamResponse } from '@/utils/schemas/stream-schema'
 import { Carousel } from './carousel'
 import { CarouselNav } from './carousel-nav'
 import { useLiveData } from '../live-data'
+import { defaultVideos } from './defaultVideos'
 
-type StreamSectionProps = {
-  streamData: StreamResponse
-}
+const fallbackData: StreamResponse = { type: 'youtube', data: defaultVideos }
 
-export function StreamSection({
-  streamData: fallbackData,
-}: StreamSectionProps) {
+export function StreamSection() {
   const t = useTranslations('stream')
   const { streams } = useLiveData()
   const streamData = useMemo<StreamResponse>(
     () => (streams.length > 0 ? { type: 'live', data: streams } : fallbackData),
-    [streams, fallbackData],
+    [streams],
   )
 
   const [emblaRef, emblaApi] = useEmblaCarousel(

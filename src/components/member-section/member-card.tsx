@@ -35,7 +35,7 @@ export function MemberCard({
   twitter,
   youtube,
   isLive,
-}: Member) {
+}: Member & { isLive: boolean }) {
   const t = useTranslations('members')
   const platform = platforms[channel.platform]
 
