@@ -7,6 +7,7 @@ type TwitchPlayerInstance = {
   pause: () => void
   setChannel: (channel: string) => void
   addEventListener: (event: string, callback: () => void) => void
+  destroy: () => void
 }
 
 type TwitchPlayerConstructor = {
@@ -59,7 +60,6 @@ interface TwitchPlayerProps extends Omit<
 > {
   channel?: string
   autoplay?: boolean
-  play?: boolean
 
   onReady?: (player: TwitchPlayerInstance) => void
 
@@ -72,7 +72,6 @@ const nonReconstructTriggeringProps: (keyof TwitchPlayerProps)[] = [
   'channel',
   'height',
   'width',
-  'play',
   'onReady',
 ]
 const shouldReconstructPlayer = (
@@ -92,7 +91,6 @@ const TwitchPlayer: React.FC<TwitchPlayerProps> = (props) => {
   const {
     channel,
     autoplay = true,
-    play = false,
 
     onReady = onReadyDefault,
 
@@ -107,6 +105,7 @@ const TwitchPlayer: React.FC<TwitchPlayerProps> = (props) => {
   )
   const previousProps = usePrevious(props)
   const player = useRef<TwitchPlayerInstance | undefined>(undefined)
+  useEffect(() => () => player.current?.destroy(), [])
   // A ref, so a new inline onReady from the parent doesn't rebuild the player
   const onReadyRef = useRef(onReady)
   useEffect(() => {
@@ -156,15 +155,7 @@ const TwitchPlayer: React.FC<TwitchPlayerProps> = (props) => {
     if (channel && previousProps?.channel !== channel) {
       player.current!.setChannel(channel)
     }
-
-    if (play !== previousProps?.play) {
-      if (play) {
-        player.current!.play()
-      } else {
-        player.current!.pause()
-      }
-    }
-  }, [channel, createPlayer, error, loading, play, previousProps, props])
+  }, [channel, createPlayer, error, loading, previousProps, props])
 
   if (loading) {
     return null

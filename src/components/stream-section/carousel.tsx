@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { EmblaCarouselType, EmblaEventType } from 'embla-carousel'
 import type { UseEmblaCarouselType } from 'embla-carousel-react'
+import Image from 'next/image'
 import LazyLoad from 'react-lazy-load'
 
 import { StreamDescription } from './stream-description'
@@ -8,6 +10,10 @@ import TwitchPlayer from '@/lib/TwitchPlayer'
 import type { StreamResponse } from '@/utils/schemas/stream-schema'
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+const centeredThreshold = 0.001
+
+const loginAt = (slides: StreamResponse, index: number) =>
+  slides.type === 'live' ? slides.data[index]?.userName : undefined
 
 type CarouselProps = {
   emblaRef: UseEmblaCarouselType[0]
@@ -23,13 +29,38 @@ export function Carousel({
   selectedIndex,
 }: CarouselProps) {
   const firstLoad = useRef(true)
+  const slidesRef = useRef(slides)
+  const [centeredLogin, setCenteredLogin] = useState<string>()
+
+  useEffect(() => {
+    slidesRef.current = slides
+  })
+
+  const liveStreams = slides.type === 'live' ? slides.data : []
+  const playingLogin = liveStreams.some(
+    (member) => member.userName === centeredLogin,
+  )
+    ? centeredLogin
+    : liveStreams[selectedIndex]?.userName
+
+  useEffect(() => {
+    if (!emblaApi) return
+    const onSettle = () =>
+      setCenteredLogin(
+        loginAt(slidesRef.current, emblaApi.selectedScrollSnap()),
+      )
+    emblaApi.on('settle', onSettle)
+    return () => {
+      emblaApi.off('settle', onSettle)
+    }
+  }, [emblaApi])
 
   useEffect(() => {
     if (!emblaApi) return
     const desktop = window.matchMedia('(min-width: 768px)')
     const reduce = window.matchMedia(reducedMotionQuery)
 
-    const tween = () => {
+    const tween = (_api?: EmblaCarouselType, event?: EmblaEventType) => {
       const engine = emblaApi.internalEngine()
       const progress = emblaApi.scrollProgress()
       const snaps = emblaApi.scrollSnapList()
@@ -48,6 +79,16 @@ export function Carousel({
               }
             })
 
+          let t = Math.min(Math.abs(diff) * snaps.length, 1)
+          if (reduce.matches || t < centeredThreshold) t = Math.round(t)
+          if (
+            event === 'scroll' &&
+            t === 0 &&
+            snapIndex === emblaApi.selectedScrollSnap()
+          ) {
+            setCenteredLogin(loginAt(slidesRef.current, snapIndex))
+          }
+
           const media = slides[slideIndex]
             .firstElementChild as HTMLElement | null
           if (!media) return
@@ -56,20 +97,20 @@ export function Carousel({
             return
           }
 
-          let t = Math.min(Math.abs(diff) * snaps.length, 1)
-          if (reduce.matches) t = Math.round(t)
           const x = (diff > 0 ? -40 : 368) * t
           media.style.transform = `translateX(${x}px) scale(${1 - 0.134 * t})`
         })
       })
     }
 
+    const onDesktopChange = () => tween()
+
     tween()
     emblaApi.on('scroll', tween).on('reInit', tween)
-    desktop.addEventListener('change', tween)
+    desktop.addEventListener('change', onDesktopChange)
     return () => {
       emblaApi.off('scroll', tween).off('reInit', tween)
-      desktop.removeEventListener('change', tween)
+      desktop.removeEventListener('change', onDesktopChange)
     }
   }, [emblaApi])
 
@@ -95,22 +136,16 @@ export function Carousel({
                         allowFullScreen
                         className='w-full h-full'
                       />
-                    ) : (
+                    ) : member.userName === playingLogin ? (
                       <TwitchPlayer
                         channel={member.userName}
                         height='420px'
                         width='750px'
                         id={`twitch-player-${member.userName}`}
                         className='max-w-3xl aspect-video !w-full max-md:!h-auto'
-                        autoplay={false}
-                        play={i === selectedIndex}
-                        onReady={(player) => {
+                        onReady={() => {
                           const playCarousel =
                             emblaApi?.plugins().autoplay?.play
-
-                          if (i === selectedIndex) {
-                            player.play()
-                          }
 
                           if (
                             firstLoad.current &&
@@ -122,6 +157,14 @@ export function Carousel({
 
                           firstLoad.current = false
                         }}
+                      />
+                    ) : (
+                      <Image
+                        src={`https://static-cdn.jtvnw.net/previews-ttv/live_user_${member.userName}-640x360.jpg`}
+                        alt={member.name}
+                        fill
+                        unoptimized
+                        className='object-cover'
                       />
                     )}
                   </LazyLoad>
