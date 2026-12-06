@@ -10,6 +10,7 @@ import TwitchPlayer from '@/lib/TwitchPlayer'
 import type { StreamResponse } from '@/utils/schemas/stream-schema'
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+const revealPlayerAfter = 1000
 
 const loginAt = (slides: StreamResponse, index: number) =>
   slides.type === 'live' ? slides.data[index]?.userName : undefined
@@ -29,8 +30,10 @@ export function Carousel({
 }: CarouselProps) {
   const firstLoad = useRef(true)
   const slidesRef = useRef(slides)
+  const currentLoginRef = useRef<string>(undefined)
   const [selectedLogin, setSelectedLogin] = useState<string>()
   const [shownLogin, setShownLogin] = useState<string>()
+  const [pendingLogin, setPendingLogin] = useState<string>()
   const [playerBox, setPlayerBox] = useState<React.CSSProperties>()
 
   useEffect(() => {
@@ -42,12 +45,31 @@ export function Carousel({
     liveStreams.find((member) => member.userName === login)
   const selected = findLive(selectedLogin) ?? liveStreams[selectedIndex]
   const shown = findLive(shownLogin) ?? selected
+  const covered = pendingLogin !== undefined || selected !== shown
+
+  useEffect(() => {
+    if (!pendingLogin) return
+    const timeout = setTimeout(
+      () => setPendingLogin(undefined),
+      revealPlayerAfter,
+    )
+    return () => clearTimeout(timeout)
+  }, [pendingLogin])
 
   useEffect(() => {
     if (!emblaApi) return
     const selectedSlideLogin = () =>
       loginAt(slidesRef.current, emblaApi.selectedScrollSnap())
-    const onSelect = () => setSelectedLogin(selectedSlideLogin())
+    const keepCurrent = () => {
+      currentLoginRef.current ??= selectedSlideLogin()
+      setSelectedLogin(currentLoginRef.current)
+    }
+    const onSelect = () => {
+      const login = selectedSlideLogin()
+      if (login !== currentLoginRef.current) setPendingLogin(login)
+      currentLoginRef.current = login
+      setSelectedLogin(login)
+    }
     const showSelected = () => setShownLogin(selectedSlideLogin())
     const onScroll = () => {
       const engine = emblaApi.internalEngine()
@@ -69,18 +91,21 @@ export function Carousel({
       })
     }
 
+    keepCurrent()
     placePlayer()
     emblaApi
       .on('select', onSelect)
       .on('scroll', onScroll)
       .on('settle', showSelected)
       .on('reInit', placePlayer)
+      .on('reInit', keepCurrent)
     return () => {
       emblaApi
         .off('select', onSelect)
         .off('scroll', onScroll)
         .off('settle', showSelected)
         .off('reInit', placePlayer)
+        .off('reInit', keepCurrent)
     }
   }, [emblaApi])
 
@@ -135,7 +160,7 @@ export function Carousel({
 
   return (
     <div className='relative my-10'>
-      <div className='relative overflow-hidden' ref={emblaRef}>
+      <div className='relative isolate overflow-hidden' ref={emblaRef}>
         <div className='flex touch-pan-y'>
           {slides.type === 'live' &&
             slides.data.map((member, i) => (
@@ -193,18 +218,30 @@ export function Carousel({
             ))}
         </div>
 
-        {shown?.platform === 'twitch' && playerBox && (
+        {covered && playerBox && (
+          <div className='absolute -z-[5] bg-white' style={playerBox} />
+        )}
+
+        {selected?.platform === 'twitch' && playerBox && (
           <div
-            className={clsx('absolute z-20', selected !== shown && 'invisible')}
+            className={clsx('absolute', covered ? '-z-10' : 'z-20')}
             style={playerBox}
           >
             <LazyLoad className='w-full h-full'>
               <TwitchPlayer
-                channel={shown.userName}
+                channel={selected.userName}
                 height='100%'
                 width='100%'
                 className='w-full h-full'
-                onReady={() => {
+                onReady={(player) => {
+                  const markReady = () => {
+                    const channel = player.getChannel().toLowerCase()
+                    setPendingLogin((pending) =>
+                      pending === channel ? undefined : pending,
+                    )
+                  }
+                  player.addEventListener('playing', markReady)
+                  player.addEventListener('playbackBlocked', markReady)
                   const playCarousel = emblaApi?.plugins().autoplay?.play
 
                   if (

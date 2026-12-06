@@ -4,6 +4,7 @@ import usePrevious from './hooks/usePrevious'
 
 type TwitchPlayerInstance = {
   setChannel: (channel: string) => void
+  getChannel: () => string
   addEventListener: (event: string, callback: () => void) => void
   destroy: () => void
 }
