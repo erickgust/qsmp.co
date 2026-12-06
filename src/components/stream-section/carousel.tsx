@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { EmblaCarouselType, EmblaEventType } from 'embla-carousel'
 import type { UseEmblaCarouselType } from 'embla-carousel-react'
 import Image from 'next/image'
 import LazyLoad from 'react-lazy-load'
+import clsx from 'clsx'
 
 import { StreamDescription } from './stream-description'
 import { YoutubeEmbed } from '../ui/youtube-embed'
@@ -10,7 +10,6 @@ import TwitchPlayer from '@/lib/TwitchPlayer'
 import type { StreamResponse } from '@/utils/schemas/stream-schema'
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
-const centeredThreshold = 0.001
 
 const loginAt = (slides: StreamResponse, index: number) =>
   slides.type === 'live' ? slides.data[index]?.userName : undefined
@@ -30,28 +29,58 @@ export function Carousel({
 }: CarouselProps) {
   const firstLoad = useRef(true)
   const slidesRef = useRef(slides)
-  const [centeredLogin, setCenteredLogin] = useState<string>()
+  const [selectedLogin, setSelectedLogin] = useState<string>()
+  const [shownLogin, setShownLogin] = useState<string>()
+  const [playerBox, setPlayerBox] = useState<React.CSSProperties>()
 
   useEffect(() => {
     slidesRef.current = slides
   })
 
   const liveStreams = slides.type === 'live' ? slides.data : []
-  const playingLogin = liveStreams.some(
-    (member) => member.userName === centeredLogin,
-  )
-    ? centeredLogin
-    : liveStreams[selectedIndex]?.userName
+  const findLive = (login?: string) =>
+    liveStreams.find((member) => member.userName === login)
+  const selected = findLive(selectedLogin) ?? liveStreams[selectedIndex]
+  const shown = findLive(shownLogin) ?? selected
 
   useEffect(() => {
     if (!emblaApi) return
-    const onSettle = () =>
-      setCenteredLogin(
-        loginAt(slidesRef.current, emblaApi.selectedScrollSnap()),
-      )
-    emblaApi.on('settle', onSettle)
+    const selectedSlideLogin = () =>
+      loginAt(slidesRef.current, emblaApi.selectedScrollSnap())
+    const onSelect = () => setSelectedLogin(selectedSlideLogin())
+    const showSelected = () => setShownLogin(selectedSlideLogin())
+    const onScroll = () => {
+      const engine = emblaApi.internalEngine()
+      const nearTarget =
+        Math.abs(engine.target.get() - engine.location.get()) < 1
+      if (nearTarget && !engine.dragHandler.pointerDown()) showSelected()
+    }
+    const placePlayer = () => {
+      const media =
+        emblaApi.slideNodes()[emblaApi.selectedScrollSnap()]?.firstElementChild
+      if (!media) return
+      const outer = emblaApi.rootNode().getBoundingClientRect()
+      const box = media.getBoundingClientRect()
+      setPlayerBox({
+        left: box.left - outer.left,
+        top: box.top - outer.top,
+        width: box.width,
+        height: box.height,
+      })
+    }
+
+    placePlayer()
+    emblaApi
+      .on('select', onSelect)
+      .on('scroll', onScroll)
+      .on('settle', showSelected)
+      .on('reInit', placePlayer)
     return () => {
-      emblaApi.off('settle', onSettle)
+      emblaApi
+        .off('select', onSelect)
+        .off('scroll', onScroll)
+        .off('settle', showSelected)
+        .off('reInit', placePlayer)
     }
   }, [emblaApi])
 
@@ -60,7 +89,7 @@ export function Carousel({
     const desktop = window.matchMedia('(min-width: 768px)')
     const reduce = window.matchMedia(reducedMotionQuery)
 
-    const tween = (_api?: EmblaCarouselType, event?: EmblaEventType) => {
+    const tween = () => {
       const engine = emblaApi.internalEngine()
       const progress = emblaApi.scrollProgress()
       const snaps = emblaApi.scrollSnapList()
@@ -79,16 +108,6 @@ export function Carousel({
               }
             })
 
-          let t = Math.min(Math.abs(diff) * snaps.length, 1)
-          if (reduce.matches || t < centeredThreshold) t = Math.round(t)
-          if (
-            event === 'scroll' &&
-            t === 0 &&
-            snapIndex === emblaApi.selectedScrollSnap()
-          ) {
-            setCenteredLogin(loginAt(slidesRef.current, snapIndex))
-          }
-
           const media = slides[slideIndex]
             .firstElementChild as HTMLElement | null
           if (!media) return
@@ -97,26 +116,26 @@ export function Carousel({
             return
           }
 
+          let t = Math.min(Math.abs(diff) * snaps.length, 1)
+          if (reduce.matches) t = Math.round(t)
           const x = (diff > 0 ? -40 : 368) * t
           media.style.transform = `translateX(${x}px) scale(${1 - 0.134 * t})`
         })
       })
     }
 
-    const onDesktopChange = () => tween()
-
     tween()
     emblaApi.on('scroll', tween).on('reInit', tween)
-    desktop.addEventListener('change', onDesktopChange)
+    desktop.addEventListener('change', tween)
     return () => {
       emblaApi.off('scroll', tween).off('reInit', tween)
-      desktop.removeEventListener('change', onDesktopChange)
+      desktop.removeEventListener('change', tween)
     }
   }, [emblaApi])
 
   return (
     <div className='relative my-10'>
-      <div className='overflow-hidden' ref={emblaRef}>
+      <div className='relative overflow-hidden' ref={emblaRef}>
         <div className='flex touch-pan-y'>
           {slides.type === 'live' &&
             slides.data.map((member, i) => (
@@ -135,28 +154,6 @@ export function Carousel({
                         frameBorder='0'
                         allowFullScreen
                         className='w-full h-full'
-                      />
-                    ) : member.userName === playingLogin ? (
-                      <TwitchPlayer
-                        channel={member.userName}
-                        height='420px'
-                        width='750px'
-                        id={`twitch-player-${member.userName}`}
-                        className='max-w-3xl aspect-video !w-full max-md:!h-auto'
-                        onReady={() => {
-                          const playCarousel =
-                            emblaApi?.plugins().autoplay?.play
-
-                          if (
-                            firstLoad.current &&
-                            playCarousel &&
-                            !window.matchMedia(reducedMotionQuery).matches
-                          ) {
-                            playCarousel()
-                          }
-
-                          firstLoad.current = false
-                        }}
                       />
                     ) : (
                       <Image
@@ -205,6 +202,35 @@ export function Carousel({
               />
             ))}
         </div>
+
+        {shown?.platform === 'twitch' && playerBox && (
+          <div
+            className={clsx('absolute z-20', selected !== shown && 'invisible')}
+            style={playerBox}
+          >
+            <LazyLoad className='w-full h-full'>
+              <TwitchPlayer
+                channel={shown.userName}
+                height='100%'
+                width='100%'
+                className='w-full h-full'
+                onReady={() => {
+                  const playCarousel = emblaApi?.plugins().autoplay?.play
+
+                  if (
+                    firstLoad.current &&
+                    playCarousel &&
+                    !window.matchMedia(reducedMotionQuery).matches
+                  ) {
+                    playCarousel()
+                  }
+
+                  firstLoad.current = false
+                }}
+              />
+            </LazyLoad>
+          </div>
+        )}
       </div>
     </div>
   )
