@@ -147,23 +147,13 @@ export function Carousel({
                     height='420px'
                     className='relative z-10 max-w-3xl aspect-video !w-full max-md:!h-auto'
                   >
-                    {member.platform == 'afreeca' ? (
-                      <iframe
-                        src={`https://play.afreecatv.com/${member.userName}/embed`}
-                        title={member.name}
-                        frameBorder='0'
-                        allowFullScreen
-                        className='w-full h-full'
-                      />
-                    ) : (
-                      <Image
-                        src={`https://static-cdn.jtvnw.net/previews-ttv/live_user_${member.userName}-640x360.jpg`}
-                        alt={member.name}
-                        fill
-                        unoptimized
-                        className='object-cover'
-                      />
-                    )}
+                    <Image
+                      src={`https://static-cdn.jtvnw.net/previews-ttv/live_user_${member.userName}-640x360.jpg`}
+                      alt={member.name}
+                      fill
+                      unoptimized
+                      className='object-cover'
+                    />
                   </LazyLoad>
                 }
                 description={

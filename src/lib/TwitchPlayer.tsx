@@ -3,8 +3,6 @@ import useScript from './hooks/useScript'
 import usePrevious from './hooks/usePrevious'
 
 type TwitchPlayerInstance = {
-  play: () => void
-  pause: () => void
   setChannel: (channel: string) => void
   addEventListener: (event: string, callback: () => void) => void
   destroy: () => void
