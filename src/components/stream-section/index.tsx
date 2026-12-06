@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import useEmblaCarousel from 'embla-carousel-react'
 import Autoplay from 'embla-carousel-autoplay'
@@ -13,13 +13,21 @@ import { ArrowNext } from '@/assets/icons/arrow-next'
 import type { StreamResponse } from '@/utils/schemas/stream-schema'
 import { Carousel } from './carousel'
 import { CarouselNav } from './carousel-nav'
+import { useLiveData } from '../live-data'
 
 type StreamSectionProps = {
   streamData: StreamResponse
 }
 
-export function StreamSection({ streamData }: StreamSectionProps) {
+export function StreamSection({
+  streamData: fallbackData,
+}: StreamSectionProps) {
   const t = useTranslations('stream')
+  const { streams } = useLiveData()
+  const streamData = useMemo<StreamResponse>(
+    () => (streams.length > 0 ? { type: 'live', data: streams } : fallbackData),
+    [streams, fallbackData],
+  )
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
     { loop: true, align: 'center' },

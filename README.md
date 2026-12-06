@@ -1,6 +1,6 @@
 # QSMP
 
-Frontend for the QSMP website, shared with permission. The original API integrations have been removed, so the site uses static data.
+Frontend for the QSMP website, shared with permission. Live Twitch data (live badges, viewer count, live streams) loads in the browser when `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are set; otherwise the site shows its static fallback.
 
 **Live:** https://qsmpco.vercel.app (hosted on Vercel)
 

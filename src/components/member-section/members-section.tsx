@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { Heading } from '../ui/heading'
 import { MemberCard } from './member-card'
 import { FilterDropdown } from './filter-dropdown'
+import { useLiveData } from '../live-data'
 import type { Language, MemberResponse } from '@/utils/schemas/member-schema'
 
 type MembersSectionProps = {
@@ -14,6 +15,7 @@ type MembersSectionProps = {
 
 export function MembersSection({ membersData }: MembersSectionProps) {
   const t = useTranslations('members')
+  const { liveMemberIds } = useLiveData()
   const [selectedLanguages, setSelectedLanguages] = useState<Language[]>([])
 
   const languages = [
@@ -29,6 +31,10 @@ export function MembersSection({ membersData }: MembersSectionProps) {
   }
 
   const visibleMembers = membersData.data
+    .map((member) => ({
+      ...member,
+      isLive: liveMemberIds.includes(member.id),
+    }))
     .toSorted((a, b) => Number(b.isLive) - Number(a.isLive))
     .filter(
       (member) =>
