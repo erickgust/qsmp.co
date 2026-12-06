@@ -2,7 +2,7 @@
 
 Frontend for the QSMP website, shared with permission. The original API integrations have been removed, so the site uses static data.
 
-**Live:** https://qsmpco.netlify.app
+**Live:** https://qsmpco.vercel.app (hosted on Vercel)
 
 ## Running locally
 
