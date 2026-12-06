@@ -1,4 +1,3 @@
-import { cache } from 'react'
 import { connection } from 'next/server'
 import { z } from 'zod'
 
@@ -39,12 +38,6 @@ const logins = members
   .map((member) => twitchLogin(member.channel.url))
 
 let cachedToken: { value: string; expiresAt: number } | undefined
-let lastStreams: LiveStream[] = []
-
-const STREAMS_TTL = 30_000
-
-let streamsFetchedAt = 0
-let streamsInflight: Promise<LiveStream[]> | undefined
 
 async function getAccessToken(clientId: string, clientSecret: string) {
   if (cachedToken && Date.now() < cachedToken.expiresAt) {
@@ -76,9 +69,9 @@ async function fetchLiveStreams(
   try {
     const access_token = await getAccessToken(clientId, clientSecret)
 
-    const helix = async (path: string, param: string, values: string[]) => {
-      const query = new URLSearchParams(values.map((value) => [param, value]))
-      const res = await fetch(`https://api.twitch.tv/helix/${path}?${query}`, {
+    const helix = async (path: string, query: string[][]) => {
+      const params = new URLSearchParams(query)
+      const res = await fetch(`https://api.twitch.tv/helix/${path}?${params}`, {
         headers: {
           'Client-Id': clientId,
           Authorization: `Bearer ${access_token}`,
@@ -88,52 +81,41 @@ async function fetchLiveStreams(
       return res.json()
     }
 
-    const streams = streamsSchema.parse(
-      await helix('streams', 'user_login', logins),
-    ).data
-    if (streams.length === 0) {
-      lastStreams = []
-      return lastStreams
-    }
-
-    const users = usersSchema.parse(
-      await helix(
+    const [streamsResponse, usersResponse] = await Promise.all([
+      helix('streams', [
+        ...logins.map((login) => ['user_login', login]),
+        ['first', '100'],
+      ]),
+      helix(
         'users',
-        'login',
-        streams.map((stream) => stream.user_login),
-      ),
-    ).data
+        logins.map((login) => ['login', login]),
+      ).catch(() => ({ data: [] })),
+    ])
+    const streams = streamsSchema.parse(streamsResponse).data
+    const users = usersSchema.parse(usersResponse).data
     const avatars = new Map(
       users.map((user) => [user.login, user.profile_image_url]),
     )
 
-    lastStreams = streams.map((stream) => ({
+    return streams.map((stream) => ({
       login: stream.user_login,
       title: stream.title,
       viewerCount: stream.viewer_count,
       language: stream.language.toUpperCase(),
       avatar: avatars.get(stream.user_login),
     }))
-    return lastStreams
   } catch (error) {
-    console.error(error)
     cachedToken = undefined
-    return lastStreams
+    throw error
   }
 }
 
-export const getLiveStreams = cache(async (): Promise<LiveStream[]> => {
+export async function getLiveStreams(): Promise<LiveStream[]> {
   await connection()
 
   const clientId = process.env.TWITCH_CLIENT_ID
   const clientSecret = process.env.TWITCH_CLIENT_SECRET
   if (!clientId || !clientSecret) return []
 
-  if (Date.now() - streamsFetchedAt < STREAMS_TTL) return lastStreams
-
-  streamsInflight ??= fetchLiveStreams(clientId, clientSecret).finally(() => {
-    streamsFetchedAt = Date.now()
-    streamsInflight = undefined
-  })
-  return streamsInflight
-})
+  return fetchLiveStreams(clientId, clientSecret)
+}
