@@ -30,7 +30,7 @@ export function StreamSection({
   )
 
   const [emblaRef, emblaApi] = useEmblaCarousel(
-    { loop: true, align: 'center' },
+    { loop: true, align: 'center', containScroll: false },
     [
       Autoplay({
         delay: 6000,

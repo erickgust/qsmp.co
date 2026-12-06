@@ -39,12 +39,14 @@ export function Carousel({
         engine.slideRegistry[snapIndex].forEach((slideIndex) => {
           let diff = snap - progress
           // looped slides are drawn one lap away from their snap
-          engine.slideLooper.loopPoints.forEach((point) => {
-            const target = point.target()
-            if (point.index === slideIndex && target !== 0) {
-              diff = target < 0 ? snap - (1 + progress) : snap + (1 - progress)
-            }
-          })
+          if (engine.options.loop)
+            engine.slideLooper.loopPoints.forEach((point) => {
+              const target = point.target()
+              if (point.index === slideIndex && target !== 0) {
+                diff =
+                  target < 0 ? snap - (1 + progress) : snap + (1 - progress)
+              }
+            })
 
           const media = slides[slideIndex]
             .firstElementChild as HTMLElement | null
