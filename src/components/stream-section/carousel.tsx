@@ -35,6 +35,7 @@ export function Carousel({
   const [shownLogin, setShownLogin] = useState<string>()
   const [pendingLogin, setPendingLogin] = useState<string>()
   const [playerBox, setPlayerBox] = useState<React.CSSProperties>()
+  const [moving, setMoving] = useState(false)
 
   useEffect(() => {
     slidesRef.current = slides
@@ -45,7 +46,7 @@ export function Carousel({
     liveStreams.find((member) => member.userName === login)
   const selected = findLive(selectedLogin) ?? liveStreams[selectedIndex]
   const shown = findLive(shownLogin) ?? selected
-  const covered = pendingLogin !== undefined || selected !== shown
+  const covered = moving || pendingLogin !== undefined || selected !== shown
 
   useEffect(() => {
     if (!pendingLogin) return
@@ -70,12 +71,16 @@ export function Carousel({
       currentLoginRef.current = login
       setSelectedLogin(login)
     }
-    const showSelected = () => setShownLogin(selectedSlideLogin())
+    const showSelected = () => {
+      setMoving(false)
+      setShownLogin(selectedSlideLogin())
+    }
     const onScroll = () => {
       const engine = emblaApi.internalEngine()
       const nearTarget =
         Math.abs(engine.target.get() - engine.location.get()) < 1
       if (nearTarget && !engine.dragHandler.pointerDown()) showSelected()
+      else setMoving(true)
     }
     const placePlayer = () => {
       const media =
